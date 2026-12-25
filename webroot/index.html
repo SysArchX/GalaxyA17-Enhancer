@@ -211,7 +211,7 @@ label{ display:block; margin-top:8px; color:var(--text); font-size:0.9rem;}
       <option value="420 DPI (Flagship)">420 DPI (Flagship)</option>
       <option value="390 DPI (Compacto)">390 DPI (Compacto)</option>
     </select>
-    <p class="note">Apenas ro.product.model, ro.product.vendor.model, ro.product.odm.model, ro.product.system.model, ro.product.device e ro.product.vendor.device são alterados. ro.build.fingerprint permanece intacto (Play Integrity preservado).</p>
+    <p class="note">Apenas ro.product.model, ro.product.vendor.model, ro.product.odm.model, ro.product.system.model (códigos comerciais), ro.product.device, ro.product.vendor.device (codinomes) e ro.product.vendor.marketname (nomes comerciais) são alterados via resetprop. ro.build.fingerprint permanece intacto (Play Integrity preservado).</p>
   </section>
 
   <!-- 4. Gerenciador de ZRAM -->
@@ -265,8 +265,8 @@ const TOGGLES = [
    desc:"Ativa o desfoque leve (Partial Blur) na cortina de notificações e em animações. A GPU Mali-G57 MC2 é modesta: apenas Partial Blur leve é usado.",
    keys:[["SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_PARTIAL_BLUR","TRUE"]]},
   {id:"16", num:"[16, 17]", title:"Samsung DeX + Wireless DeX",
-   desc:"Ativa Samsung DeX e Wireless DeX (SEC_FLOATING_FEATURE_COMMON_SUPPORT_KNOX_DESKTOP=TRUE e SEC_FLOATING_FEATURE_COMMON_SUPPORT_WIRELESS_DEX=TRUE).",
-   keys:[["SEC_FLOATING_FEATURE_COMMON_SUPPORT_KNOX_DESKTOP","TRUE"],["SEC_FLOATING_FEATURE_COMMON_SUPPORT_WIRELESS_DEX","TRUE"]]},
+   desc:"Ativa Samsung DeX e Wireless DeX (SEC_FLOATING_FEATURE_COMMON_SUPPORT_KNOX_DESKTOP=TRUE e SEC_FLOATING_FEATURE_COMMON_SUPPORT_DEX_WIRELESS=TRUE).",
+   keys:[["SEC_FLOATING_FEATURE_COMMON_SUPPORT_KNOX_DESKTOP","TRUE"],["SEC_FLOATING_FEATURE_COMMON_SUPPORT_DEX_WIRELESS","TRUE"]]},
   {id:"18", num:"[18, 19, 20]", title:"Multi-Janela Livre + Barra de Tarefa",
    desc:"Ativa janelas livres e barra de tarefa (SEC_FLOATING_FEATURE_FRAMEWORK_SUPPORT_MULTI_WINDOW_FREEFORM=TRUE e SEC_FLOATING_FEATURE_LAUNCHER_SUPPORT_TASKBAR=TRUE).",
    keys:[["SEC_FLOATING_FEATURE_FRAMEWORK_SUPPORT_MULTI_WINDOW_FREEFORM","TRUE"],["SEC_FLOATING_FEATURE_LAUNCHER_SUPPORT_TASKBAR","TRUE"]]},
@@ -277,8 +277,8 @@ const TOGGLES = [
    desc:"Configura o gravador de tela nativo para 60 FPS (SEC_FLOATING_FEATURE_SCREENRECORDER_CONFIG_FPS=60).",
    keys:[["SEC_FLOATING_FEATURE_SCREENRECORDER_CONFIG_FPS","60"]]},
   {id:"31", num:"[31, 33]", title:"IA da Galeria (Remasterização + Apagador de Sombras/Reflexos)",
-   desc:"Ativa a IA da Galeria (versão 1.4) e o apagador de Sombras/Reflexos.",
-   keys:[["SEC_FLOATING_FEATURE_SAIV_CONFIG_AI_REVITAL_VERSION","1.4"],["SEC_FLOATING_FEATURE_GALLERY_SUPPORT_SHADOW_REFLECTION_ERASER","TRUE"]]},
+   desc:"Ativa a IA da Galeria (versão 1.9,3) e o apagador de Sombras/Reflexos.",
+   keys:[["SEC_FLOATING_FEATURE_SAIV_CONFIG_AI_REVITAL_VERSION","1.9,3"],["SEC_FLOATING_FEATURE_GENAI_SUPPORT_SHADOW_ERASER","TRUE"]]},
   {id:"41", num:"[41]", title:"Som Estéreo Dual Speaker Seguro",
    desc:"Ativa a montagem do XML de áudio calibrado para o dual speaker (gerado por scripts/generate_dual_speaker.sh), com atenução de segurança de 60-65% do ganho máximo.",
    keys:[["AUDIO_DUAL_SPEAKER","TRUE"]]},
@@ -292,8 +292,8 @@ const TOGGLES = [
    desc:"Define ro.surface_flinger.has_HDR_display=true e ro.surface_flinger.has_wide_color_display=true.",
    keys:[["ro.surface_flinger.has_HDR_display","true"],["ro.surface_flinger.has_wide_color_display","true"]]},
   {id:"61", num:"[61, 62]", title:"Modo Alta Performance + Resposta Rápida de CPU",
-   desc:"Ativa HIGH_PERFORMANCE_MODE e ENHANCED_CPU_RESPONSIVENESS.",
-   keys:[["HIGH_PERFORMANCE_MODE","TRUE"],["ENHANCED_CPU_RESPONSIVENESS","TRUE"]]},
+   desc:"Ativa HIGH_PERFORMANCE_MODE (SEC_FLOATING_FEATURE_COMMON_SUPPORT_HIGH_PERFORMANCE_MODE=TRUE) e ENHANCED_CPU_RESPONSIVENESS (SEC_FLOATING_FEATURE_SYSTEM_SUPPORT_ENHANCED_CPU_RESPONSIVENESS=TRUE).",
+   keys:[["SEC_FLOATING_FEATURE_COMMON_SUPPORT_HIGH_PERFORMANCE_MODE","TRUE"],["SEC_FLOATING_FEATURE_SYSTEM_SUPPORT_ENHANCED_CPU_RESPONSIVENESS","TRUE"]]},
   {id:"64", num:"[64]", title:"Menu de Saúde e Ciclos da Bateria na One UI",
    desc:"Ativa o menu de saúde e ciclos da bateria (SEC_FLOATING_FEATURE_BATTERY_SUPPORT_BATTERY_HEALTH=TRUE).",
    keys:[["SEC_FLOATING_FEATURE_BATTERY_SUPPORT_BATTERY_HEALTH","TRUE"]]},
@@ -324,53 +324,34 @@ const TOGGLES = [
 ];
 
 const MODELS = [
-  {label:"Desativado (A175F)", props:{
-    "ro.product.model":"Galaxy A17",
-    "ro.product.vendor.model":"Galaxy A17",
-    "ro.product.odm.model":"Galaxy A17",
-    "ro.product.system.model":"Galaxy A17",
-    "ro.product.device":"a175f",
-    "ro.product.vendor.device":"a175f"}},
-  {label:"Galaxy S26 Ultra (SM-S948B)", props:{
-    "ro.product.model":"Galaxy S26 Ultra",
-    "ro.product.vendor.model":"Galaxy S26 Ultra",
-    "ro.product.odm.model":"Galaxy S26 Ultra",
-    "ro.product.system.model":"Galaxy S26 Ultra",
-    "ro.product.device":"s948b",
-    "ro.product.vendor.device":"s948b"}},
-  {label:"Galaxy S26+ (SM-S946B)", props:{
-    "ro.product.model":"Galaxy S26+",
-    "ro.product.vendor.model":"Galaxy S26+",
-    "ro.product.odm.model":"Galaxy S26+",
-    "ro.product.system.model":"Galaxy S26+",
-    "ro.product.device":"s946b",
-    "ro.product.vendor.device":"s946b"}},
-  {label:"Galaxy S26 (SM-S941B)", props:{
-    "ro.product.model":"Galaxy S26",
-    "ro.product.vendor.model":"Galaxy S26",
-    "ro.product.odm.model":"Galaxy S26",
-    "ro.product.system.model":"Galaxy S26",
-    "ro.product.device":"s941b",
-    "ro.product.vendor.device":"s941b"}},
-  {label:"Galaxy S25 Ultra (SM-S938B)", props:{
-    "ro.product.model":"Galaxy S25 Ultra",
-    "ro.product.vendor.model":"Galaxy S25 Ultra",
-    "ro.product.odm.model":"Galaxy S25 Ultra",
-    "ro.product.system.model":"Galaxy S25 Ultra",
-    "ro.product.device":"s938b",
-    "ro.product.vendor.device":"s938b"}},
-  {label:"Galaxy S24 Ultra (SM-S928B)", props:{
-    "ro.product.model":"Galaxy S24 Ultra",
-    "ro.product.vendor.model":"Galaxy S24 Ultra",
-    "ro.product.odm.model":"Galaxy S24 Ultra",
-    "ro.product.system.model":"Galaxy S24 Ultra",
-    "ro.product.device":"s928b",
-    "ro.product.vendor.device":"s928b"}}
+  {label:"Desativado (A175F)", model:"SM-A175F", device:"a175f", marketname:"Galaxy A17"},
+  {label:"Galaxy S26 Ultra (SM-S948B)", model:"SM-S948B", device:"e3q", marketname:"Galaxy S26 Ultra"},
+  {label:"Galaxy S26+ (SM-S946B)", model:"SM-S946B", device:"e2q", marketname:"Galaxy S26+"},
+  {label:"Galaxy S26 (SM-S941B)", model:"SM-S941B", device:"e1q", marketname:"Galaxy S26"},
+  {label:"Galaxy S25 Ultra (SM-S938B)", model:"SM-S938B", device:"pa3q", marketname:"Galaxy S25 Ultra"},
+  {label:"Galaxy S24 Ultra (SM-S928B)", model:"SM-S928B", device:"e3s", marketname:"Galaxy S24 Ultra"}
 ];
 
 const DPI_OPTIONS = ["Padrão","420 DPI (Flagship)","390 DPI (Compacto)"];
 const ZRAM_OPTIONS = ["Desativado/Stock","2 GB","4 GB","6 GB","8 GB"];
 const ZRAM_MAP = {"Desativado/Stock":0,"2 GB":2048,"4 GB":4096,"6 GB":6144,"8 GB":8192};
+
+const EXTRA_TOGGLES = [
+  {id:"98", num:"[98]", title:"Bandeja de Multiwindow", desc:"Ativa a bandeja de Multiwindow (SEC_FLOATING_FEATURE_COMMON_CONFIG_MULTIWINDOW_TRAY=TRUE).", keys:[["SEC_FLOATING_FEATURE_COMMON_CONFIG_MULTIWINDOW_TRAY","TRUE"]]},
+  {id:"99", num:"[99]", title:"Resoluções dinâmicas", desc:"Define as opções de resolução dinâmica (WQHD,FHD,HD).", keys:[["SEC_FLOATING_FEATURE_COMMON_CONFIG_DYN_RESOLUTION_CONTROL","WQHD,FHD,HD"]]},
+  {id:"100", num:"[100]", title:"Ultra Power Saving (desativado no preset Gamer)", desc:"Desativa o modo Ultra Power Saving para o preset Gamer.", keys:[["SEC_FLOATING_FEATURE_COMMON_SUPPORT_ULTRA_POWER_SAVING","FALSE"]]},
+  {id:"101", num:"[101]", title:"Edge Lighting+", desc:"Ativa as animações Edge Lighting+ (lista de efeitos).", keys:[["SEC_FLOATING_FEATURE_COMMON_CONFIG_EDGE","people,task,circle,panel,-edgefeeds,edgelighting_v2,debug,cornerR:6.2,search,phonecolor,dot_bottom"]]},
+  {id:"102", num:"[102]", title:"Animação de transição no AOD", desc:"Adiciona animação de transição no AOD.", keys:[["SEC_FLOATING_FEATURE_FRAMEWORK_CONFIG_AOD_ITEM","aodversion=7,clocktransition,coverboldfont"]]},
+  {id:"103", num:"[103]", title:"Notificação Flash", desc:"Adiciona notificação Flash (SEC_FLOATING_FEATURE_COMMON_SUPPORT_FLASH_NOTIFICATION=TRUE).", keys:[["SEC_FLOATING_FEATURE_COMMON_SUPPORT_FLASH_NOTIFICATION","TRUE"]]},
+  {id:"104", num:"[104]", title:"Dolby Atmos em jogos", desc:"Ativa Dolby Atmos dentro de jogos.", keys:[["SEC_FLOATING_FEATURE_AUDIO_SUPPORT_DEFAULT_ON_DOLBY_IN_GAME","TRUE"]]},
+  {id:"105", num:"[105]", title:"Secure Wi-Fi", desc:"Ativa Secure Wi-Fi (SEC_FLOATING_FEATURE_WLAN_SUPPORT_SECURE_WIFI=TRUE).", keys:[["SEC_FLOATING_FEATURE_WLAN_SUPPORT_SECURE_WIFI","TRUE"]]},
+  {id:"106", num:"[106]", title:"Resposta rápida de toque", desc:"Ativa a alta taxa de amostragem de toque.", keys:[["SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_TOUCH_FAST_RESPONSE","TRUE"]]},
+  {id:"107", num:"[107]", title:"Drawer Clearer Contrast", desc:"Ativa o Drawer Clearer Contrast.", keys:[["SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_3D_SURFACE_TRANSITION_FLAG","TRUE"]]},
+  {id:"108", num:"[108]", title:"Reflexão (Reflection) da IA da Galeria", desc:"Ativa o Reflection Eraser da IA da Galeria.", keys:[["SEC_FLOATING_FEATURE_GENAI_SUPPORT_REFLECTION_ERASER","TRUE"]]},
+  {id:"109", num:"[109]", title:"SAIV AI Revital", desc:"Ativa o SAIV AI Revital.", keys:[["SEC_FLOATING_FEATURE_SAIV_SUPPORT_AI_REVITAL","TRUE"]]},
+  {id:"110", num:"[110]", title:"Modo DeX (dual, wireless, dexforpc)", desc:"Define o modo DeX.", keys:[["SEC_FLOATING_FEATURE_COMMON_CONFIG_DEX_MODE","dual,wireless,dexforpc"]]},
+  {id:"111", num:"[111]", title:"DeX Wireless", desc:"Ativa DeX Wireless.", keys:[["SEC_FLOATING_FEATURE_COMMON_SUPPORT_DEX_WIRELESS","TRUE"]]}
+];
 
 const PRESETS = {
   "Linha S26 Flagship": {model:1, dpi:1, zram:2, ramplusOff:false,
@@ -457,7 +438,7 @@ async function refreshBattery(){
 function renderToggles(){
   const box = document.getElementById("toggleList");
   box.innerHTML = "";
-  for (const t of TOGGLES){
+  for (const t of TOGGLES.concat(EXTRA_TOGGLES)){
     const on = !!state.toggles[t.id];
     const div = document.createElement("div");
     div.className = "toggle" + (on ? " active" : "");
@@ -509,7 +490,7 @@ async function loadExistingConfig(){
       } else if (k === "ZRAM_ALGO"){
         // zstd forçado
       } else {
-        for (const t of TOGGLES){
+        for (const t of TOGGLES.concat(EXTRA_TOGGLES)){
           if (t.keys.some(kk => kk[0] === k)){
             state.toggles[t.id] = valTruthy(v);
           }
@@ -530,7 +511,7 @@ function applyPreset(name){
   state.dpi = DPI_OPTIONS[p.dpi];
   state.zram = ZRAM_OPTIONS[p.zram];
   state.ramplusOff = !!p.ramplusOff;
-  for (const t of TOGGLES){
+  for (const t of TOGGLES.concat(EXTRA_TOGGLES)){
     state.toggles[t.id] = !!p.toggles[t.id];
   }
   renderAll();
@@ -541,7 +522,7 @@ function applyPreset(name){
 // ---------------------------------------------------------------------------
 async function buildConfigLines(){
   const lines = [];
-  for (const t of TOGGLES){
+  for (const t of TOGGLES.concat(EXTRA_TOGGLES)){
     if (state.toggles[t.id]){
       for (const [k,v] of t.keys){
         lines.push(k + '="' + v + '"');
@@ -549,10 +530,7 @@ async function buildConfigLines(){
     }
   }
   if (state.model !== MODELS[0].label){
-    const m = MODELS.find(x => x.label === state.model);
-    for (const [k,v] of Object.entries(m.props)){
-      lines.push(k + '="' + v + '"');
-    }
+    lines.push('MODEL="' + state.model + '"');
   }
   if (state.dpi !== "Padrão"){
     lines.push('DPI="' + state.dpi + '"');

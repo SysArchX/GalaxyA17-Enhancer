@@ -4,13 +4,16 @@
 # do Galaxy A17 (MediaTek MT6789).
 # NUNCA usa mixer_paths.xml genérico de Qualcomm/Snapdragon.
 # Aplicação de atenução de segurança: ganho dos controles
-# Receiver / Handset / HPL / Ear_Gain limitado a 60%-65% do ganho máximo.
+# Receiver / Handset / HPL / Ear_Gain limitado a 60%-65% do ganho máximo
+# (equivalente a -6dB a -8dB), para impedir distorção ou dano físico
+# ao alto-falante superior.
 
 set -u
 
 BACKUP_DIR="/sdcard/A17_Enhancer/backup_audio"
 PATCH_DIR="/sdcard/A17_Enhancer/patches"
 OUT_XML="/sdcard/A17_Enhancer/patches/audio_dual_speaker.xml"
+TARGET_PATH_FILE="/sdcard/A17_Enhancer/patches/audio_target.path"
 
 CTRL_RE='Receiver|Handset|HPL|Ear_Gain'
 
@@ -40,9 +43,13 @@ done
 # ---------------------------------------------------------------------------
 MAX_GAIN=0
 CONTROLS_FOUND=""
+FIRST_MIXER=""
 
 for f in $(find_mixer_files); do
     [ -f "$f" ] || continue
+    if [ -z "$FIRST_MIXER" ]; then
+        FIRST_MIXER="$f"
+    fi
     g="$(grep -iE 'gain[[:space:]]*[:=][[:space:]]*[0-9]+' "$f" 2>/dev/null | grep -E "$CTRL_RE" | grep -oE '[0-9]+' | sort -n | tail -1)"
     if [ -n "$g" ] && [ "$g" -gt "$MAX_GAIN" ] 2>/dev/null; then
         MAX_GAIN="$g"
@@ -58,10 +65,10 @@ for f in $(find_mixer_files); do
 done
 
 # ---------------------------------------------------------------------------
-# 3) Atenuação de segurança: ganho limitado a 65% do máximo
-#    (faixa de 60%-65% do ganho máximo, equivalente a -6dB a -8dB).
+# 3) Atenuação de segurança: ganho limitado a 60%-65% do máximo.
+#    cap = int(max * 0.65) garante estar dentro da faixa [0.60*max, 0.65*max].
 # ---------------------------------------------------------------------------
-CAP_GAIN=$(awk -v m="$MAX_GAIN" 'BEGIN{c=int(m*0.65); if(c<0)c=0; print c}')
+CAP_GAIN=$(awk -v m="$MAX_GAIN" 'BEGIN{c=int(m*0.65); print c}')
 
 # ---------------------------------------------------------------------------
 # 4) Gera cópias dos mixers com os ganhos dos controles limitados
@@ -91,7 +98,17 @@ for f in $(find_mixer_files); do
 done
 
 # ---------------------------------------------------------------------------
-# 5) Gera o XML de patch (audio_dual_speaker.xml)
+# 5) Grava o caminho real do mixer detectado (usado pelo post-fs-data.sh
+#    para o bind mount exato do patch de áudio)
+# ---------------------------------------------------------------------------
+if [ -n "$FIRST_MIXER" ]; then
+    echo "$FIRST_MIXER" > "$TARGET_PATH_FILE"
+else
+    echo "/vendor/etc/mixer_paths.xml" > "$TARGET_PATH_FILE"
+fi
+
+# ---------------------------------------------------------------------------
+# 6) Gera o XML de patch (audio_dual_speaker.xml)
 # ---------------------------------------------------------------------------
 printf '%s\n' \
     '<?xml version="1.0" encoding="UTF-8"?>' \
@@ -108,6 +125,7 @@ printf '%s\n' \
 
 echo "[A17Enhancer] generate_dual_speaker.sh concluído."
 echo "[A17Enhancer] Controles detectados: ${CONTROLS_FOUND:-nenhum}"
-echo "[A17Enhancer] Ganho máximo: $MAX_GAIN, ganho limitado a: $CAP_GAIN"
+echo "[A17Enhancer] Ganho máximo: $MAX_GAIN, ganho limitado a: $CAP_GAIN (faixa 60%-65%)"
+echo "[A17Enhancer] Caminho do mixer alvo: $(cat "$TARGET_PATH_FILE" 2>/dev/null)"
 echo "[A17Enhancer] XML de patch: $OUT_XML"
 echo "[A17Enhancer] Backups: $BACKUP_DIR"

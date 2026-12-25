@@ -1,10 +1,10 @@
 # GalaxyA17-Enhancer v2.0
 
-Módulo systemless **Galaxy A17 Enhancer v2.0** para o **Samsung Galaxy A17 4G (SM-A175F)**, rodando **One UI 8.5 (Android 16)**, com **Temp Root (DFRoot)** e **Soft Reboot** (`setprop ctl.restart zygote`).
+Módulo systemless **Galaxy A17 Enhancer v2.0** para o **Samsung Galaxy A17 4G (`SM-A175F`)**, rodando **One UI 8.5 (Android 16)**, com **Temp Root (DFRoot)** e **Soft Reboot** `setprop ctl.restart zygote`.
 
 Hardware alvo: MediaTek Helio G99 (MT6789), GPU Mali-G57 MC2 (2 cores), 8GB RAM LPDDR4X, tela 6.7" FHD+ AMOLED (1080x2340, 90Hz).
 
-> **Atenção:** o aparelho usa **Temp Root (DFRoot)** com bootloader bloqueado. Todas as alterações em `/system` e `/vendor` são feitas **exclusivamente via `mount --bind` idempotente** — as partições reais nunca são modificadas.
+> **Atenção:** o aparelho tem bootloader bloqueado com Temp Root (DFRoot). Todas as alterações em `/system` e `/vendor` são feitas **exclusivamente via `mount --bind` idempotente** — as partições reais nunca são modificadas.
 
 ---
 
@@ -12,211 +12,148 @@ Hardware alvo: MediaTek Helio G99 (MT6789), GPU Mali-G57 MC2 (2 cores), 8GB RAM 
 
 ```
 GalaxyA17-Enhancer/
-├── module.prop                      # Metadados do módulo v2.0
-├── post-fs-data.sh                 # Script principal (POSIX sh / Magisk / KernelSU / DFRoot)
+├── module.prop                      # Metadados v2.0
+├── post-fs-data.sh                 # Motor POSIX sh (bind mounts, resetprop, ZRAM, XML flags)
+├── start_webui.sh                  # Micro-servidor HTTP local (127.0.0.1:8080) - fallback
 ├── webroot/
 │   └── index.html                  # WebUI (bateria, presets, spoofer, ZRAM, toggles)
-└── scripts/
-    └── generate_dual_speaker.sh    # Gera o patch de áudio estéreo a partir dos mixers reais
+├── scripts/
+│   └── generate_dual_speaker.sh    # Gera patch de áudio estéreo (MT6789)
+└── README.md
+PROGRESSO.md                        # Checklist de progresso
 ```
 
-Arquivos de runtime (gerados/executados na raiz do dispositivo, fora do módulo):
+Runtime (`/sdcard/A17_Enhancer/`):
 
 ```
 /sdcard/A17_Enhancer/
-├── config.env                      # Configuração persistida (KEY="value")
+├── config.env
 ├── patches/
-│   ├── audio_dual_speaker.xml      # Patch de áudio estéreo (dual speaker)
-│   ├── hosts                        # /etc/hosts modificado (bloqueador de anúncios)
-│   └── visual_bind                   # Manifest de bind mounts (identidade visual)
-└── backup_audio/                   # Backups dos mixers originais
+│   ├── floating_feature.xml       # cópia do floating_feature.xml com flags injetadas
+│   ├── audio_dual_speaker.xml
+│   ├── audio_target.path          # caminho real do mixer detectado
+│   ├── hosts                      # /etc/hosts modificado (auto-criado se ausente)
+│   └── visual_bind                # manifest de bind mounts (auto-criado se ausente)
+└── backup_audio/                   # backups dos mixers originais
 ```
 
 ---
 
-## 2. Configuração (`/sdcard/A17_Enhancer/config.env`)
+## 2. Regras técnicas obrigatórias (todas implementadas)
 
-Formato: uma linha por variável, no padrão shell (`KEY="value"` ou `KEY=value`).
+1. **Systemless estrito via `mount --bind`** — nenhuma escrita em `/system` ou `/vendor`.
+   Todo bind é idempotente (checagem em `/proc/mounts`), aplica `chmod 0644` no patch e preserva o contexto SELinux via `chcon --reference="<alvo>" "<patch>"`.
+2. **Flags `SEC_FLOATING_FEATURE_*` são aplicadas via XML** (não via `setprop`).
+   O `post-fs-data.sh` localiza `/system/etc/floating_feature.xml` ou `/vendor/etc/floating_feature.xml`, copia para `/sdcard/A17_Enhancer/patches/floating_feature.xml`, injeta/substitui dinamicamente todas as tags `<SEC_FLOATING_FEATURE_...>VALOR</SEC_FLOATING_FEATURE_...>` presentes no `config.env`, valida a tag de fechamento `</SecFloatingFeatureSet>` (fail-safe: aborta e mantém o stock em caso de erro) e bind monta o patch sobre o arquivo original.
+3. **Spoofer nativo via `resetprop`** (não `setprop`). Grava códigos comerciais em `ro.product.model`/`ro.product.vendor.model`/`ro.product.odm.model`/`ro.product.system.model`, codinomes em `ro.product.device`/`ro.product.vendor.device` e nomes comerciais em `ro.product.vendor.marketname`. `ro.build.fingerprint` **nunca** é alterado (Play Integrity preservado).
 
-Exemplo:
+   | Opção | modelo | device | marketname |
+   |---|---|---|---|
+   | Desativado (A175F) | SM-A175F | a175f | Galaxy A17 |
+   | Galaxy S26 Ultra (SM-S948B) | SM-S948B | e3q | Galaxy S26 Ultra |
+   | Galaxy S26+ (SM-S946B) | SM-S946B | e2q | Galaxy S26+ |
+   | Galaxy S26 (SM-S941B) | SM-S941B | e1q | Galaxy S26 |
+   | Galaxy S25 Ultra (SM-S938B) | SM-S938B | pa3q | Galaxy S25 Ultra |
+   | Galaxy S24 Ultra (SM-S928B) | SM-S928B | e3s | Galaxy S24 Ultra |
 
-```
-SEC_FLOATING_FEATURE_LAUNCHER_CONFIG_ANIMATION_TYPE="HighEnd"
-SEC_FLOATING_FEATURE_FRAMEWORK_CONFIG_ANIMATION_TYPE="HighEnd"
-SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_PARTIAL_BLUR="TRUE"
-MODEL="Galaxy S26 Ultra (SM-S948B)"
-DPI="420 DPI (Flagship)"
-ZRAM_SIZE_MB=4096
-ZRAM_ALGO="zstd"
-persist.sys.ramplus.enable="false"
-```
+4. **Densidade**: `wm density 420` ou `wm density 390` (nunca `420dpi`); `wm density reset` para `Padrão`.
+5. **ZRAM Inteligente**: sequência real do kernel sobre `/sys/block/zram0`:
+   `swapoff /dev/block/zram0` → `echo 1 > /sys/block/zram0/reset` → `echo zstd > /sys/block/zram0/comp_algorithm` → `echo $((ZRAM_SIZE_MB * 1048576)) > /sys/block/zram0/disksize` → `mkswap /dev/block/zram0` → `swapon /dev/block/zram0 -p 32758`.
+6. **Dual speaker (MT6789)**: ganho limitado a 60%-65% do máximo (-6dB a -8dB); o caminho real do mixer é gravado em `/sdcard/A17_Enhancer/patches/audio_target.path` para o bind correto.
+7. **Auto-criação de patches**: se `hosts` ou `visual_bind` não existirem quando ativados, são criados automaticamente (hosts copia `/system/etc/hosts` e adiciona bloqueio de telemetria; `visual_bind` recebe um modelo comentado).
 
-Variáveis suportadas:
+---
+
+## 3. `config.env`
+
+Formato: `KEY=VALUE` (aspas opcionais).
+
+Variáveis:
 
 | Variável | Descrição |
 |---|---|
-| `MODEL` | Seletor de modelo: `Desativado (A175F)`, `Galaxy S26 Ultra (SM-S948B)`, `Galaxy S26+ (SM-S946B)`, `Galaxy S26 (SM-S941B)`, `Galaxy S25 Ultra (SM-S938B)`, `Galaxy S24 Ultra (SM-S928B)`. |
-| `DPI` | `Padrão`, `420 DPI (Flagship)` ou `390 DPI (Compacto)`. |
-| `ZRAM_SIZE_MB` | Tamanho do ZRAM em MB (0 = desativado). |
-| `ZRAM_ALGO` | Algoritmo de compressão (sempre `zstd`). |
-| `persist.sys.ramplus.enable` | `false` desativa RAM Plus. |
-| `vm.swappiness` | Valor do swappiness (padrão 60). |
-| Demais variáveis | Propriedades do sistema definidas pelos toggles (ver tabela abaixo). |
-
-O WebUI grava automaticamente o `config.env` ao clicar em **Salvar Configurações** (ou **Salvar + Soft Reboot**).
-
----
-
-## 3. Toggles individuais
-
-Cada toggle tem um **número**, um **título** e uma **descrição**. A persistência é feita em `/sdcard/A17_Enhancer/config.env`.
-
-| Nº | Título | Descrição | Chaves geradas |
-|---|---|---|---|
-| [1, 2] | Animações Elásticas HighEnd | Ativa as animações HighEnd no launcher e no framework. | `SEC_FLOATING_FEATURE_LAUNCHER_CONFIG_ANIMATION_TYPE=HighEnd`, `SEC_FLOATING_FEATURE_FRAMEWORK_CONFIG_ANIMATION_TYPE=HighEnd` |
-| [3] | Papel de Parede com Paralaxe 3D | Parallaxe 3D no papel de parede. | `SEC_FLOATING_FEATURE_LAUNCHER_SUPPORT_WALLPAPER_PARALLAX=TRUE` |
-| [12] | Barra de Navegação e Gestos Avançados | Tema de barra de navegação avançado. | `SEC_FLOATING_FEATURE_FRAMEWORK_CONFIG_NAVIGATION_BAR_THEME=SupportNaviBarTheme` |
-| [13] | Animação de Carregamento Flagship | Animação de carregamento de wireless charging. | `SEC_FLOATING_FEATURE_BATTERY_SUPPORT_WIRELESS_CHARGING_ANIMATION=TRUE` |
-| [14] | Desfoque Leve (Partial Blur) | Partial Blur leve na cortina de notificações e animações (GPU Mali-G57 MC2: uso restrito a Partial Blur leve). | `SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_PARTIAL_BLUR=TRUE` |
-| [16, 17] | Samsung DeX + Wireless DeX | Ativa DeX e Wireless DeX. | `SEC_FLOATING_FEATURE_COMMON_SUPPORT_KNOX_DESKTOP=TRUE`, `SEC_FLOATING_FEATURE_COMMON_SUPPORT_WIRELESS_DEX=TRUE` |
-| [18, 19, 20] | Multi-Janela Livre + Barra de Tarefa | Janelas livres e barra de tarefa. | `SEC_FLOATING_FEATURE_FRAMEWORK_SUPPORT_MULTI_WINDOW_FREEFORM=TRUE`, `SEC_FLOATING_FEATURE_LAUNCHER_SUPPORT_TASKBAR=TRUE` |
-| [23, 24] | Samsung Flow + Pasta Segura Avançada | Flow e Pasta Segura (desativado por padrão no preset Linux). | `SEC_FLOATING_FEATURE_COMMON_SUPPORT_SAMSUNG_FLOW=TRUE`, `SEC_FLOATING_FEATURE_COMMON_SUPPORT_SECURE_FOLDER=TRUE` |
-| [25] | Gravador de Tela Nativo em 60 FPS | Grava a tela em 60 FPS. | `SEC_FLOATING_FEATURE_SCREENRECORDER_CONFIG_FPS=60` |
-| [31, 33] | IA da Galeria (Remasterização + Apagador de Sombras/Reflexos) | IA da Galeria (versão 1.4) e apagador de Sombras/Reflexos. | `SEC_FLOATING_FEATURE_SAIV_CONFIG_AI_REVITAL_VERSION=1.4`, `SEC_FLOATING_FEATURE_GALLERY_SUPPORT_SHADOW_REFLECTION_ERASER=TRUE` |
-| [41] | Som Estéreo Dual Speaker Seguro | Ativa o XML de áudio calibrado (dual speaker) via bind mount. | `AUDIO_DUAL_SPEAKER=TRUE` (bind de `/sdcard/A17_Enhancer/patches/audio_dual_speaker.xml` sobre `/vendor/etc/audio/mixer_paths.xml`) |
-| [42, 43, 44, 45] | Suíte de Áudio Pro | ADAPT_SOUND, UHQ_UPSCALER, MULTI_SOUND, VOICE_FOCUS. | `ADAPT_SOUND=TRUE`, `UHQ_UPSCALER=TRUE`, `MULTI_SOUND=TRUE`, `VOICE_FOCUS=TRUE` |
-| [48, 49] | Wi-Fi Inteligente + Compartilhamento QR | INTELLIGENT_WIFI e QRCODE_SHARE. | `QRCODE_SHARE=TRUE`, `INTELLIGENT_WIFI=TRUE` |
-| [59, 60] | Suporte HDR10+ e Wide Color Gamut | `ro.surface_flinger.has_HDR_display=true`, `ro.surface_flinger.has_wide_color_display=true`. | `ro.surface_flinger.has_HDR_display=true`, `ro.surface_flinger.has_wide_color_display=true` |
-| [61, 62] | Modo Alta Performance + Resposta Rápida de CPU | `HIGH_PERFORMANCE_MODE=TRUE`, `ENHANCED_CPU_RESPONSIVENESS=TRUE`. | `HIGH_PERFORMANCE_MODE=TRUE`, `ENHANCED_CPU_RESPONSIVENESS=TRUE` |
-| [64] | Menu de Saúde e Ciclos da Bateria na One UI | `SEC_FLOATING_FEATURE_BATTERY_SUPPORT_BATTERY_HEALTH=TRUE`. | `SEC_FLOATING_FEATURE_BATTERY_SUPPORT_BATTERY_HEALTH=TRUE` |
-| [65] | Bypass Charging (Pause USB Power Delivery em Jogos) | `SEC_FLOATING_FEATURE_BATTERY_SUPPORT_PASS_THROUGH=TRUE`. | `SEC_FLOATING_FEATURE_BATTERY_SUPPORT_PASS_THROUGH=TRUE` |
-| [66, 67] | Perf Z (Monitor de FPS) + Alívio do GOS | `SEC_FLOATING_FEATURE_GAME_SUPPORT_PERF_Z=TRUE`. | `SEC_FLOATING_FEATURE_GAME_SUPPORT_PERF_Z=TRUE` |
-| [68, 69, 70] | Renderização Vulkan (skiavk) + Composição HW + Desativar Logs | Vulkan SkiaVK, composição HW e desativa logs. | `SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_VULKAN_SKIAVK=TRUE`, `SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_HW_COMPOSITION=TRUE`, `SEC_FLOATING_FEATURE_GRAPHICS_DISABLE_LOGS=TRUE` |
-| [72, 73, 74] | Desativar RAM Plus + Swappiness 60 + Baixa Latência de Toque | `persist.sys.ramplus.enable=false`, `vm.swappiness=60`, `persist.sys.touch_latency=TRUE`. | `persist.sys.ramplus.enable=false`, `vm.swappiness=60`, `persist.sys.touch_latency=TRUE` |
-| [84] | Ocultar Notificações Privadas ao Espelhar Tela | `SMART_VIEW_PRIVACY=TRUE`. | `SMART_VIEW_PRIVACY=TRUE` |
-| [88] | Bloqueador de Anúncios Nativo via /etc/hosts (mount --bind) | Bind de `/etc/hosts` modificado. | `HOSTS_BLOCKER=TRUE` (bind de `/sdcard/A17_Enhancer/patches/hosts` sobre `/etc/hosts`) |
-| [93, 94, 95] | Identidade Visual/Sonora S26 Ultra (fontes, toques e boot animation .qmg via mount --bind) | Bind de fontes, toques e boot animation `.qmg`. | `S26_IDENTITY=TRUE` (binds listados em `/sdcard/A17_Enhancer/patches/visual_bind`) |
-| [96, 97] | Samsung Health Avançado + Modo Escuro Solar | `SEC_FLOATING_FEATURE_HEALTH_SUPPORT_ADVANCED=TRUE`, `DARK_MODE_SCHEDULE=TRUE`. | `SEC_FLOATING_FEATURE_HEALTH_SUPPORT_ADVANCED=TRUE`, `DARK_MODE_SCHEDULE=TRUE` |
+| `MODEL` | `Desativado (A175F)`, `Galaxy S26 Ultra (SM-S948B)`, `Galaxy S26+ (SM-S946B)`, `Galaxy S26 (SM-S941B)`, `Galaxy S25 Ultra (SM-S938B)`, `Galaxy S24 Ultra (SM-S928B)` |
+| `DPI` | `Padrão`, `420 DPI (Flagship)`, `390 DPI (Compacto)` |
+| `ZRAM_SIZE_MB` | 0 (Stock) ou 2048/4096/6144/8192 |
+| `ZRAM_ALGO` | sempre `zstd` |
+| `SEC_FLOATING_FEATURE_*` | flags injetadas no `floating_feature.xml` (ex.: `..._ANIMATION_TYPE=HighEnd`) |
+| `persist.sys.ramplus.enable` | `false` desativa RAM Plus |
+| `vm.swappiness` | padrão 60 |
+| demais (`ADAPT_SOUND`, `QRCODE_SHARE`, `SMART_VIEW_PRIVACY`, `ro.surface_flinger.*`, etc.) | aplicadas via `setprop` |
 
 ---
 
-## 4. Perfis Predefinidos (1 clique)
+## 4. Toggles (WebUI) — principais e extras descobertos
 
-| Perfil | Modelo | DPI | ZRAM | RAM Plus | Toggles ativados |
-|---|---|---|---|---|---|
-| **Linha S26 Flagship** | Galaxy S26 Ultra (SM-S948B) | 420 DPI (Flagship) | 4 GB | não desativado | 1, 3, 12, 13, 14, 16, 18, 25, 31, 41, 42, 48, 59, 61, 64, 66, 68, 72, 84, 93, 96 (todos, exceto 23, 65, 88) |
-| **Gamer Helio G99** | Desativado (A175F) | Padrão | 6 GB | desativado | 1, 14, 18, 41, 65, 66, 68, 72 |
-| **Stock Limpo** | Desativado (A175F) | Padrão | Desativado/Stock | não desativado | nenhum |
+Os toggles [1]..[97] seguem a especificação; os extras [98]..[111] são flags reais encontradas na pesquisa (GitHub: `rushiranpise/samsung-csc-and-floating-features`, `el0xren`/`ravindu` tweaks):
 
----
-
-## 5. Spoofer de Dispositivo Nativo
-
-O seletor de modelo altera apenas:
-
-- `ro.product.model`
-- `ro.product.vendor.model`
-- `ro.product.odm.model`
-- `ro.product.system.model`
-- `ro.product.device`
-- `ro.product.vendor.device`
-
-**Nunca** altera `ro.build.fingerprint`, preservando o Play Integrity.
-
-Opções:
-
-| Opção | `ro.product.model` | `ro.product.device` |
+| Nº | Tag / chave | Valor |
 |---|---|---|
-| Desativado (A175F) | Galaxy A17 | a175f |
-| Galaxy S26 Ultra (SM-S948B) | Galaxy S26 Ultra | s948b |
-| Galaxy S26+ (SM-S946B) | Galaxy S26+ | s946b |
-| Galaxy S26 (SM-S941B) | Galaxy S26 | s941b |
-| Galaxy S25 Ultra (SM-S938B) | Galaxy S25 Ultra | s938b |
-| Galaxy S24 Ultra (SM-S928B) | Galaxy S24 Ultra | s928b |
-
-Densidade da tela (`DPI`): `420 DPI (Flagship)` → `wm density 420dpi`; `390 DPI (Compacto)` → `wm density 390dpi`.
-
----
-
-## 6. Gerenciador de ZRAM
-
-- Tamanho: `Desativado/Stock` (0 MB), `2 GB`, `4 GB`, `6 GB`, `8 GB` → gravado em `ZRAM_SIZE_MB`.
-- Algoritmo forçado: `zstd` (`ZRAM_ALGO="zstd"`).
-- Opção "Desativar RAM Plus + ajustar vm.swappiness=60" grava:
-  - `persist.sys.ramplus.enable="false"`
-  - `vm.swappiness="60"`
-
-O `post-fs-data.sh` aplica o ZRAM via sysfs (`/sys/module/zram/parameters/size` e `.../algorithm`) e o swappiness via `/proc/sys/vm/swappiness`.
-
----
-
-## 7. Som Estéreo Dual Speaker (`scripts/generate_dual_speaker.sh`)
-
-O script:
-
-1. Localiza os arquivos de mixer **reais** em `/vendor/etc` (e fallbacks `/system/etc`, `/vendor/firmware`, `/vendor`) — nunca inventa `mixer_paths.xml` genérico de Qualcomm/Snapdragon.
-2. Faz backup em `/sdcard/A17_Enhancer/backup_audio/`.
-3. Detecta os controles de volume da cápsula auricular: `Receiver`, `Handset`, `HPL`, `Ear_Gain`.
-4. Aplica atenução de segurança: ganho limitado a **65% do ganho máximo** (faixa de 60%-65%, equivalente a -6dB a -8dB), evitando distorção ou dano físico ao alto-falante superior.
-
-Saída:
-
-- XML de patch em `/sdcard/A17_Enhancer/patches/audio_dual_speaker.xml`.
-- Cópias dos mixers com ganhos limitados em `/sdcard/A17_Enhancer/patches/`.
-
-O toggle [41] ativa o bind mount do XML sobre `/vendor/etc/audio/mixer_paths.xml`.
-
----
-
-## 8. `post-fs-data.sh` — fail-safe e bind mounts
-
-O script principal:
-
-1. Carrega `/sdcard/A17_Enhancer/config.env` (se existir).
-2. Aplica todas as propriedades definidas no `config.env` via `setprop`.
-3. Aplica o spooser de modelo (`setprop` apenas em `ro.product.*`).
-4. Aplica a densidade (`wm density`) conforme `DPI`.
-5. Aplica ZRAM (sysfs) e `vm.swappiness`.
-6. **Pré-validação fail-safe:** antes de qualquer bind, valida todos os XMLs (verifica a tag de fechamento `</SecFloatingFeatureSet>`); em caso de erro, aborta sem montar nada (o arquivo permanece no stock).
-7. Aplica bind mounts idempotentes (`mount --bind`), somente quando os toggles correspondentes estiverem ativos:
-   - [41] XML de áudio dual speaker → `/vendor/etc/audio/mixer_paths.xml`
-   - [88] `/etc/hosts` (patch) → `/etc/hosts`
-   - [93, 94, 95] manifest `/sdcard/A17_Enhancer/patches/visual_bind` → alvos definidos no manifesto
-
-Nunca modifica partições reais; apenas bind mounts.
+| [1, 2] | `SEC_FLOATING_FEATURE_LAUNCHER_CONFIG_ANIMATION_TYPE`, `SEC_FLOATING_FEATURE_FRAMEWORK_CONFIG_ANIMATION_TYPE` | `HighEnd` |
+| [3] | `SEC_FLOATING_FEATURE_LAUNCHER_SUPPORT_WALLPAPER_PARALLAX` | `TRUE` |
+| [12] | `SEC_FLOATING_FEATURE_FRAMEWORK_CONFIG_NAVIGATION_BAR_THEME` | `SupportNaviBarTheme` |
+| [13] | `SEC_FLOATING_FEATURE_BATTERY_SUPPORT_WIRELESS_CHARGING_ANIMATION` | `TRUE` |
+| [14] | `SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_PARTIAL_BLUR` | `TRUE` |
+| [16, 17] | `SEC_FLOATING_FEATURE_COMMON_SUPPORT_KNOX_DESKTOP`, `SEC_FLOATING_FEATURE_COMMON_SUPPORT_DEX_WIRELESS` | `TRUE` |
+| [18, 19, 20] | `SEC_FLOATING_FEATURE_FRAMEWORK_SUPPORT_MULTI_WINDOW_FREEFORM`, `SEC_FLOATING_FEATURE_LAUNCHER_SUPPORT_TASKBAR` | `TRUE` |
+| [23, 24] | `SEC_FLOATING_FEATURE_COMMON_SUPPORT_SAMSUNG_FLOW`, `SEC_FLOATING_FEATURE_COMMON_SUPPORT_SECURE_FOLDER` | `TRUE` |
+| [25] | `SEC_FLOATING_FEATURE_SCREENRECORDER_CONFIG_FPS` | `60` |
+| [31, 33] | `SEC_FLOATING_FEATURE_SAIV_CONFIG_AI_REVITAL_VERSION`, `SEC_FLOATING_FEATURE_GENAI_SUPPORT_SHADOW_ERASER` | `1.9,3`, `TRUE` |
+| [41] | `AUDIO_DUAL_SPEAKER` | `TRUE` |
+| [42, 43, 44, 45] | `ADAPT_SOUND`, `UHQ_UPSCALER`, `MULTI_SOUND`, `VOICE_FOCUS` | `TRUE` |
+| [48, 49] | `QRCODE_SHARE`, `INTELLIGENT_WIFI` | `TRUE` |
+| [59, 60] | `ro.surface_flinger.has_HDR_display`, `ro.surface_flinger.has_wide_color_display` | `true` |
+| [61, 62] | `SEC_FLOATING_FEATURE_COMMON_SUPPORT_HIGH_PERFORMANCE_MODE`, `SEC_FLOATING_FEATURE_SYSTEM_SUPPORT_ENHANCED_CPU_RESPONSIVENESS` | `TRUE` |
+| [64] | `SEC_FLOATING_FEATURE_BATTERY_SUPPORT_BATTERY_HEALTH` | `TRUE` |
+| [65] | `SEC_FLOATING_FEATURE_BATTERY_SUPPORT_PASS_THROUGH` | `TRUE` |
+| [66, 67] | `SEC_FLOATING_FEATURE_GAME_SUPPORT_PERF_Z` | `TRUE` |
+| [68, 69, 70] | `SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_VULKAN_SKIAVK`, `SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_HW_COMPOSITION`, `SEC_FLOATING_FEATURE_GRAPHICS_DISABLE_LOGS` | `TRUE` |
+| [72, 73, 74] | `persist.sys.ramplus.enable`, `vm.swappiness`, `persist.sys.touch_latency` | `false`, `60`, `TRUE` |
+| [84] | `SMART_VIEW_PRIVACY` | `TRUE` |
+| [88] | `HOSTS_BLOCKER` | `TRUE` |
+| [93, 94, 95] | `S26_IDENTITY` | `TRUE` |
+| [96, 97] | `SEC_FLOATING_FEATURE_HEALTH_SUPPORT_ADVANCED`, `DARK_MODE_SCHEDULE` | `TRUE` |
+| [98] | `SEC_FLOATING_FEATURE_COMMON_CONFIG_MULTIWINDOW_TRAY` | `TRUE` |
+| [99] | `SEC_FLOATING_FEATURE_COMMON_CONFIG_DYN_RESOLUTION_CONTROL` | `WQHD,FHD,HD` |
+| [100] | `SEC_FLOATING_FEATURE_COMMON_SUPPORT_ULTRA_POWER_SAVING` | `FALSE` (preset Gamer) |
+| [101] | `SEC_FLOATING_FEATURE_COMMON_CONFIG_EDGE` | `people,task,circle,panel,-edgefeeds,edgelighting_v2,debug,cornerR:6.2,search,phonecolor,dot_bottom` |
+| [102] | `SEC_FLOATING_FEATURE_FRAMEWORK_CONFIG_AOD_ITEM` | `aodversion=7,clocktransition,coverboldfont` |
+| [103] | `SEC_FLOATING_FEATURE_COMMON_SUPPORT_FLASH_NOTIFICATION` | `TRUE` |
+| [104] | `SEC_FLOATING_FEATURE_AUDIO_SUPPORT_DEFAULT_ON_DOLBY_IN_GAME` | `TRUE` |
+| [105] | `SEC_FLOATING_FEATURE_WLAN_SUPPORT_SECURE_WIFI` | `TRUE` |
+| [106] | `SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_TOUCH_FAST_RESPONSE` | `TRUE` |
+| [107] | `SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_3D_SURFACE_TRANSITION_FLAG` | `TRUE` |
+| [108] | `SEC_FLOATING_FEATURE_GENAI_SUPPORT_REFLECTION_ERASER` | `TRUE` |
+| [109] | `SEC_FLOATING_FEATURE_SAIV_SUPPORT_AI_REVITAL` | `TRUE` |
+| [110] | `SEC_FLOATING_FEATURE_COMMON_CONFIG_DEX_MODE` | `dual,wireless,dexforpc` |
+| [111] | `SEC_FLOATING_FEATURE_COMMON_SUPPORT_DEX_WIRELESS` | `TRUE` |
 
 ---
 
-## 9. WebUI
+## 5. ZRAM, áudio dual speaker, hosts e visual_bind
 
-A WebUI (`webroot/index.html`) oferece:
-
-1. **Monitor de Saúde Real da Bateria** — lê `cycle_count`, `charge_full` e `charge_full_design` via `ksu.exec()` (com fallback para servidor HTTP local no Termux) e exibe os ciclos reais e a saúde estimada (%).
-2. **Perfis Predefinidos** — *Linha S26 Flagship*, *Gamer Helio G99*, *Stock Limpo*.
-3. **Spoofer de Dispositivo Nativo** — seletor de modelo (6 opções) e seletor de densidade (3 opções).
-4. **Gerenciador de ZRAM** — tamanho (Desativado/Stock, 2 GB, 4 GB, 6 GB, 8 GB), força `zstd`, opção de desativar RAM Plus + swappiness 60.
-5. **Toggles Individuais** — todos os toggles listados na seção 3, com título numerado, descrição e persistência em `/sdcard/A17_Enhancer/config.env`.
-6. **Barra de Ação Fixa no Rodapé** — botões **Salvar Configurações** e **Salvar + Soft Reboot** (`setprop ctl.restart zygote`).
+- ZRAM: tamanhos 0/2048/4096/6144/8192 MB, algoritmo forçado `zstd` (sequência real no `post-fs-data.sh`).
+- Dual speaker: `scripts/generate_dual_speaker.sh` localiza os mixers reais, faz backup, detecta `Receiver/Handset/HPL/Ear_Gain` e limita o ganho a 65% do máximo; grava o caminho real em `/sdcard/A17_Enhancer/patches/audio_target.path`.
+- Hosts: se `HOSTS_BLOCKER=TRUE` e o patch não existir, `post-fs-data.sh` cria a partir de `/system/etc/hosts` + bloqueio de telemetria.
+- Visual: se `S26_IDENTITY=TRUE` e `visual_bind` não existir, é criado um modelo comentado.
 
 ---
 
-## 10. Instalação / uso
+## 6. `start_webui.sh`
 
-1. Copiar `module.prop`, `post-fs-data.sh` e `webroot/` para a raiz do sistema (via DFRoot/Termux).
-2. Copiar `scripts/generate_dual_speaker.sh` para `/sdcard/A17_Enhancer/scripts/` (ou executar na raiz).
-3. Gerar os patches:
-   - `sh /sdcard/A17_Enhancer/scripts/generate_dual_speaker.sh` (gera `audio_dual_speaker.xml` e backups).
-   - Criar `/sdcard/A17_Enhancer/patches/hosts` (cópia do `/etc/hosts` com anúncios bloqueados) e o manifesto `/sdcard/A17_Enhancer/patches/visual_bind` (linhas `src|dst` para fontes, toques e boot animation `.qmg`).
-4. Abrir the WebUI via `webroot/index.html` (servidor HTTP local no Termux ou KernelSU WebUI).
-5. Selecionar presets/toggles e clicar em **Salvar Configurações**.
-6. Para aplicar sem reiniciar o sistema: rodar `/data/local/tmp/post-fs-data.sh` (ou reiniciar via Soft Reboot).
+Inicia micro-servidor HTTP em `127.0.0.1:8080` (fallback Termux). Endpoints:
+
+- `GET /` → serve `webroot/index.html`
+- `POST /__ksu_exec` com JSON `{"cmd":"..."}` → executa via shell e retorna stdout.
+
+Uso: `sh start_webui.sh` (porta 8080, webroot relativo ao script).
 
 ---
 
-## 11. Notas de segurança
+## 7. Validações
 
-- Nunca modificar partições `/system` ou `/vendor` diretamente; usar apenas `mount --bind`.
-- Toda XML é validada (tag `</SecFloatingFeatureSet>`) antes do bind; em caso de falha o script aborta e mantém o arquivo stock.
-- O spoofer não altera `ro.build.fingerprint` (Play Integrity preservado).
-- A atenuação do dual speaker é limitada a 60%-65% do ganho máximo.
-- O módulo não requer LSPosed; o spoofer usa apenas `setprop`.
+- `sh -n` em todos os `.sh`
+- `node --check` no JS extraído de `webroot/index.html`
+- smoke test: geração do `config.env`, presets e patch XML.
+
+Veja `PROGRESSO.md` para o checklist detalhado.
