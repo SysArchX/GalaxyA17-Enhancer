@@ -1,6 +1,6 @@
-id=GalaxyA17-Enhancer
-name=Galaxy A17 Enhancer v2.0
-version=v2.0
-versionCode=2
+id=GalaxyA17-Motion
+name=Galaxy A17 Flagship Motion (Zero-Config)
+version=v1.0
+versionCode=1
 author=SysArchX
-description=Galaxy A17 (SM-A175F) systemless enhancer v2.0 - One UI 8.5, Temp Root (DFRoot), Soft Reboot
+description=Ativa automaticamente todas as animacoes HighEnd da linha Galaxy S com curva relaxada (1.25x) e 90Hz constantes no SM-A175F.
