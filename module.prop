@@ -1,6 +1,6 @@
 id=GalaxyA17-Motion
 name=Galaxy A17 Flagship Motion (Zero-Config)
-version=v1.0
-versionCode=1
+version=v1.0.2
+versionCode=102
 author=SysArchX
-description=Ativa automaticamente todas as animacoes HighEnd da linha Galaxy S com curva relaxada (1.25x) e 90Hz constantes no SM-A175F.
+description=Ativa automaticamente todas as animacoes HighEnd da linha Galaxy S com animator 1.45x e 90Hz constantes no SM-A175F, preservando o blur escuro fosco stock.
