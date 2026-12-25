@@ -10,6 +10,11 @@
 PORT="${1:-8080}"
 WEBROOT="${2:-$(cd "$(dirname "$0")" && pwd)/webroot}"
 
+# Garante execução como root (necessário para resetprop, mount --bind e ctl.restart zygote)
+if [ "$(id -u)" != "0" ]; then
+    exec su -c "sh '$0' '$PORT' '$WEBROOT'" "$(id -un)"
+fi
+
 if ! command -v python3 >/dev/null 2>&1; then
     echo "[A17Enhancer] python3 não encontrado. Instale python3 para o start_webui.sh." >&2
     exit 1

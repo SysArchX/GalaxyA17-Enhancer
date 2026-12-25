@@ -9,6 +9,17 @@ CONFIG_FILE="/sdcard/A17_Enhancer/config.env"
 PATCH_DIR="/sdcard/A17_Enhancer/patches"
 LOG_FILE="/sdcard/A17_Enhancer/enhancer.log"
 
+# Conflito com módulo antigo: desativar e remover bind mounts duplicados
+# antes de aplicar os bind mounts da v2.0.
+if [ -d /data/adb/modules/a17_highend ]; then
+    touch /data/adb/modules/a17_highend/disable 2>/dev/null || true
+fi
+for target in /vendor/etc/floating_feature.xml /system/etc/floating_feature.xml; do
+    if grep -q " $target " /proc/mounts 2>/dev/null; then
+        umount -l "$target" 2>/dev/null || true
+    fi
+done
+
 # ---------------------------------------------------------------------------
 # log / die
 # ---------------------------------------------------------------------------
