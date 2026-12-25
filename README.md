@@ -5,12 +5,13 @@ Módulo systemless minimalista para o **Samsung Galaxy A17 4G (`SM-A175F`)** com
 ## O que ativa
 
 - **90Hz constantes** durante toda a curva de animação (`debug.sf.latch_unsignaled=1` e `ro.surface_flinger.use_content_detection_for_refresh_rate=false` via `resetprop`).
-- **Curva relaxada e fluida** (`window_animation_scale`, `transition_animation_scale` e `animator_duration_scale` em `1.25` via `settings put global`).
+- **Calibragem das animações**: `window_animation_scale=1.0`, `transition_animation_scale=1.0` e `animator_duration_scale=1.45` (em `settings put global` e `settings put system`) — curva interna alongada sem deixar a abertura/fechamento de apps lento.
+- **Visual escuro fosco stock preservado**: `SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_PARTIAL_BLUR=FALSE` (sem transparência excessiva na cortina/menus).
 - **Flags HighEnd da linha Galaxy S** injetadas via `mount --bind` em `/system/vendor/etc/floating_feature.xml`, `/system/etc/floating_feature.xml` e `/vendor/etc/floating_feature.xml`, com validação do XML (`</SecFloatingFeatureSet>`), `chmod 0644` e `chcon --reference`:
   - `SEC_FLOATING_FEATURE_LAUNCHER_CONFIG_ANIMATION_TYPE=HighEnd`
   - `SEC_FLOATING_FEATURE_FRAMEWORK_CONFIG_ANIMATION_TYPE=HighEnd`
   - `SEC_FLOATING_FEATURE_LAUNCHER_SUPPORT_WALLPAPER_PARALLAX=TRUE`
-  - `SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_PARTIAL_BLUR=TRUE`
+  - `SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_PARTIAL_BLUR=FALSE`
   - `SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_3D_SURFACE_TRANSITION_FLAG=TRUE`
   - `SEC_FLOATING_FEATURE_BATTERY_SUPPORT_WIRELESS_CHARGING_ANIMATION=TRUE`
 - **Performance/responsividade do Helio G99** (flags adaptadas do módulo original de `poliipietro-cmd`):
@@ -30,6 +31,4 @@ O script também é executado automaticamente no boot pelo Magisk/KernelSU/DFRoo
 
 ## Créditos
 
-- [`poliipietro-cmd`](https://github.com/poliipietro-cmd) — módulo original `a17_highend` (flags de animação HighEnd, performance do Helio G99 e validação fail-safe do `floating_feature.xml`) e [`Galaxy-A57-HighEnd-Animations`](https://github.com/poliipietro-cmd/Galaxy-A57-HighEnd-Animations) (referência de montagem segura / fail-safe).
-
-> Nota: o módulo do A57 de `poliipietro-cmd` mantém o blur stock para preservar FPS em GPUs Exynos; aqui `PARTIAL_BLUR=TRUE` é mantido conforme a especificação deste módulo. Em caso de instabilidade visual no A17, basta remover essa linha do `post-fs-data.sh`.
+- [`poliipietro-cmd`](https://github.com/poliipietro-cmd) — módulo original `a17_highend` (flags de animação HighEnd, performance do Helio G99, preservação do blur stock e validação fail-safe do `floating_feature.xml`) e [`Galaxy-A57-HighEnd-Animations`](https://github.com/poliipietro-cmd/Galaxy-A57-HighEnd-Animations) (referência de montagem segura / fail-safe).

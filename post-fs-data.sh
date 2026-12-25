@@ -44,7 +44,7 @@ cleanup_legacy() {
     done
 }
 
-# 90Hz constantes em toda a curva de animacao + ritmo relaxado (1.25x).
+# 90Hz constantes em toda a curva de animacao + calibragem: 1.0 / 1.0 / 1.45.
 apply_motion_props() {
     if command -v resetprop >/dev/null 2>&1; then
         resetprop debug.sf.latch_unsignaled 1 2>/dev/null || true
@@ -54,10 +54,11 @@ apply_motion_props() {
         log "AVISO: resetprop indisponivel"
     fi
     if command -v settings >/dev/null 2>&1; then
-        settings put global window_animation_scale 1.25 2>/dev/null || true
-        settings put global transition_animation_scale 1.25 2>/dev/null || true
-        settings put global animator_duration_scale 1.25 2>/dev/null || true
-        log "settings global: escalas de animacao = 1.25"
+        settings put global window_animation_scale 1.0 2>/dev/null || true
+        settings put global transition_animation_scale 1.0 2>/dev/null || true
+        settings put global animator_duration_scale 1.45 2>/dev/null || true
+        settings put system animator_duration_scale 1.45 2>/dev/null || true
+        log "settings: window=1.0 / transition=1.0 / animator=1.45 (global+system)"
     else
         log "AVISO: settings indisponivel"
     fi
@@ -95,7 +96,7 @@ patch_floating_xml() {
     inject_tag "$_patch" "SEC_FLOATING_FEATURE_LAUNCHER_CONFIG_ANIMATION_TYPE" "HighEnd" || die "falha ao injetar tag em $_patch"
     inject_tag "$_patch" "SEC_FLOATING_FEATURE_FRAMEWORK_CONFIG_ANIMATION_TYPE" "HighEnd" || die "falha ao injetar tag em $_patch"
     inject_tag "$_patch" "SEC_FLOATING_FEATURE_LAUNCHER_SUPPORT_WALLPAPER_PARALLAX" "TRUE" || die "falha ao injetar tag em $_patch"
-    inject_tag "$_patch" "SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_PARTIAL_BLUR" "TRUE" || die "falha ao injetar tag em $_patch"
+    inject_tag "$_patch" "SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_PARTIAL_BLUR" "FALSE" || die "falha ao injetar tag em $_patch"
     inject_tag "$_patch" "SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_3D_SURFACE_TRANSITION_FLAG" "TRUE" || die "falha ao injetar tag em $_patch"
     inject_tag "$_patch" "SEC_FLOATING_FEATURE_BATTERY_SUPPORT_WIRELESS_CHARGING_ANIMATION" "TRUE" || die "falha ao injetar tag em $_patch"
     # Performance/responsividade do Helio G99 (adaptado de poliipietro-cmd)
