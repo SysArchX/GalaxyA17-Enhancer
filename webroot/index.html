@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Galaxy A17 Enhancer v2.0</title>
+<style>
+:root{
+  --bg:#0b0e14;
+  --card:#12161f;
+  --card2:#171c28;
+  --text:#e6e9f0;
+  --muted:#9aa3b2;
+  --accent:#4f8cff;
+  --border:#1f2633;
+  --green:#3ddc84;
+  --red:#ff5c6c;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  min-height:100vh;
+}
+.site-header{
+  padding:20px 16px 12px;
+  text-align:center;
+  border-bottom:1px solid var(--border);
+  background:var(--bg);
+}
+.site-header h1{margin:0 0 4px;font-size:1.5rem;letter-spacing:0.5px;}
+.site-header p{margin:0;color:var(--muted);font-size:0.85rem;}
+main{
+  max-width:960px;
+  margin:0 auto;
+  padding:16px;
+  padding-bottom:90px;
+}
+section{
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:16px;
+  margin-bottom:16px;
+}
+section h2{
+  margin:0 0 12px;
+  font-size:1.05rem;
+  color:var(--accent);
+}
+.grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  gap:12px;
+}
+.card{
+  background:var(--card2);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:14px;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+.card .card-label{color:var(--muted);font-size:0.8rem;text-transform:uppercase;letter-spacing:0.5px;}
+.card .card-value{font-size:1.6rem;font-weight:600;}
+.note{color:var(--muted);font-size:0.8rem;margin-top:8px;}
+.preset-row{display:flex;flex-wrap:wrap;gap:10px;}
+.preset-row button,
+.action-bar button{
+  background:var(--accent);
+  color:#0b0e14;
+  border:none;
+  border-radius:8px;
+  padding:10px 18px;
+  font-size:0.95rem;
+  font-weight:600;
+  cursor:pointer;
+}
+.preset-row button:hover,
+.action-bar button:hover{background:#7ab0ff;}
+.action-bar{
+  position:fixed;
+  bottom:0;
+  left:0;
+  right:0;
+  background:var(--card);
+  border-top:1px solid var(--border);
+  padding:12px;
+  display:flex;
+  gap:12px;
+  justify-content:center;
+  z-index:10;
+}
+.action-bar button{
+  flex:1;
+  max-width:320px;
+  padding:14px;
+  font-size:1rem;
+}
+.toggle{
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:12px;
+  margin-bottom:10px;
+  background:var(--card2);
+}
+.toggle .toggle-head{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  font-weight:600;
+  margin-bottom:6px;
+}
+.toggle .toggle-num{
+  background:var(--accent);
+  color:#0b0e14;
+  border-radius:6px;
+  padding:2px 8px;
+  font-size:0.8rem;
+  white-space:nowrap;
+}
+.toggle p{
+  margin:0 0 8px;
+  color:var(--muted);
+  font-size:0.85rem;
+  line-height:1.4;
+}
+.toggle label{
+  display:inline-block;
+  cursor:pointer;
+  color:var(--text);
+  font-size:0.9rem;
+}
+select, input[type=checkbox]{
+  background:var(--card2);
+  color:var(--text);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:8px 10px;
+  margin:4px 0 12px;
+  font-size:0.9rem;
+}
+select{max-width:100%;}
+label{ display:block; margin-top:8px; color:var(--text); font-size:0.9rem;}
+.toast{
+  position:fixed;
+  bottom:80px;
+  left:50%;
+  transform:translateX(-50%);
+  background:var(--card2);
+  border:1px solid var(--accent);
+  color:var(--text);
+  padding:10px 18px;
+  border-radius:8px;
+  z-index:20;
+  font-size:0.9rem;
+}
+</style>
+</head>
+<body>
+<header class="site-header">
+  <h1>Galaxy A17 Enhancer v2.0</h1>
+  <p>SM-A175F · One UI 8.5 · Temp Root (DFRoot) · Soft Reboot</p>
+</header>
+
+<main>
+  <!-- 1. Monitor de Saúde Real da Bateria (via Kernel) -->
+  <section>
+    <h2>Monitor de Saúde Real da Bateria (via Kernel)</h2>
+    <div class="grid">
+      <div class="card">
+        <span class="card-label">Ciclos reais</span>
+        <span class="card-value" id="batteryCycles">-</span>
+      </div>
+      <div class="card">
+        <span class="card-label">Saúde estimada</span>
+        <span class="card-value" id="batteryHealth">-</span>
+      </div>
+    </div>
+    <p class="note">Leitura via <code>ksu.exec()</code> (ou servidor HTTP local do Termux) dos arquivos <code>/sys/class/power_supply/battery/cycle_count</code>, <code>charge_full</code> e <code>charge_full_design</code>.</p>
+  </section>
+
+  <!-- 2. Perfis Predefinidos -->
+  <section>
+    <h2>Perfis Predefinidos (Presets de 1 clique)</h2>
+    <div class="preset-row">
+      <button data-preset="Linha S26 Flagship">Linha S26 Flagship</button>
+      <button data-preset="Gamer Helio G99">Gamer Helio G99</button>
+      <button data-preset="Stock Limpo">Stock Limpo</button>
+    </div>
+  </section>
+
+  <!-- 3. Spoofer de Dispositivo Nativo -->
+  <section>
+    <h2>Spoofer de Dispositivo Nativo (resetprop, sem LSPosed)</h2>
+    <label for="modelSelect">Modelo</label>
+    <select id="modelSelect">
+      <option value="Desativado (A175F)">Desativado (A175F)</option>
+      <option value="Galaxy S26 Ultra (SM-S948B)">Galaxy S26 Ultra (SM-S948B)</option>
+      <option value="Galaxy S26+ (SM-S946B)">Galaxy S26+ (SM-S946B)</option>
+      <option value="Galaxy S26 (SM-S941B)">Galaxy S26 (SM-S941B)</option>
+      <option value="Galaxy S25 Ultra (SM-S938B)">Galaxy S25 Ultra (SM-S938B)</option>
+      <option value="Galaxy S24 Ultra (SM-S928B)">Galaxy S24 Ultra (SM-S928B)</option>
+    </select>
+    <label for="dpiSelect">Densidade de tela (DPI)</label>
+    <select id="dpiSelect">
+      <option value="Padrão">Padrão</option>
+      <option value="420 DPI (Flagship)">420 DPI (Flagship)</option>
+      <option value="390 DPI (Compacto)">390 DPI (Compacto)</option>
+    </select>
+    <p class="note">Apenas ro.product.model, ro.product.vendor.model, ro.product.odm.model, ro.product.system.model, ro.product.device e ro.product.vendor.device são alterados. ro.build.fingerprint permanece intacto (Play Integrity preservado).</p>
+  </section>
+
+  <!-- 4. Gerenciador de ZRAM -->
+  <section>
+    <h2>Gerenciador de ZRAM Inteligente Customizável</h2>
+    <label for="zramSelect">Tamanho</label>
+    <select id="zramSelect">
+      <option value="Desativado/Stock">Desativado/Stock</option>
+      <option value="2 GB">2 GB</option>
+      <option value="4 GB">4 GB</option>
+      <option value="6 GB">6 GB</option>
+      <option value="8 GB">8 GB</option>
+    </select>
+    <label><input type="checkbox" id="ramplusOffCheck"> Desativar o RAM Plus (persist.sys.ramplus.enable=false) + ajustar vm.swappiness=60</label>
+  </section>
+
+  <!-- 5. Toggles Individuais -->
+  <section>
+    <h2>Toggles Individuais com Descrição Clara</h2>
+    <div id="toggleList"></div>
+  </section>
+</main>
+
+<footer class="action-bar">
+  <button id="btnSave">Salvar Configurações</button>
+  <button id="btnSaveReboot">Salvar + Soft Reboot</button>
+</footer>
+
+<div class="toast" id="toast" style="display:none;"></div>
+
+<script>
+"use strict";
+
+// ---------------------------------------------------------------------------
+// Dados dos toggles (título numerado, descrição e chaves de persistência)
+// ---------------------------------------------------------------------------
+const TOGGLES = [
+  {id:"1", num:"[1, 2]", title:"Animações Elásticas HighEnd",
+   desc:"Ativa as animações HighEnd tanto no launcher (SEC_FLOATING_FEATURE_LAUNCHER_CONFIG_ANIMATION_TYPE) quanto no framework (SEC_FLOATING_FEATURE_FRAMEWORK_CONFIG_ANIMATION_TYPE).",
+   keys:[["SEC_FLOATING_FEATURE_LAUNCHER_CONFIG_ANIMATION_TYPE","HighEnd"],["SEC_FLOATING_FEATURE_FRAMEWORK_CONFIG_ANIMATION_TYPE","HighEnd"]]},
+  {id:"3", num:"[3]", title:"Papel de Parede com Paralaxe 3D",
+   desc:"Habilita a parallaxe 3D no papel de parede do launcher (SEC_FLOATING_FEATURE_LAUNCHER_SUPPORT_WALLPAPER_PARALLAX=TRUE).",
+   keys:[["SEC_FLOATING_FEATURE_LAUNCHER_SUPPORT_WALLPAPER_PARALLAX","TRUE"]]},
+  {id:"12", num:"[12]", title:"Barra de Navegação e Gestos Avançados",
+   desc:"Aplica o tema de barra de navegação avançado (SEC_FLOATING_FEATURE_FRAMEWORK_CONFIG_NAVIGATION_BAR_THEME=SupportNaviBarTheme).",
+   keys:[["SEC_FLOATING_FEATURE_FRAMEWORK_CONFIG_NAVIGATION_BAR_THEME","SupportNaviBarTheme"]]},
+  {id:"13", num:"[13]", title:"Animação de Carregamento Flagship",
+   desc:"Ativa a animação de carregamento de wireless charging (SEC_FLOATING_FEATURE_BATTERY_SUPPORT_WIRELESS_CHARGING_ANIMATION=TRUE).",
+   keys:[["SEC_FLOATING_FEATURE_BATTERY_SUPPORT_WIRELESS_CHARGING_ANIMATION","TRUE"]]},
+  {id:"14", num:"[14]", title:"Desfoque Leve (Partial Blur)",
+   desc:"Ativa o desfoque leve (Partial Blur) na cortina de notificações e em animações. A GPU Mali-G57 MC2 é modesta: apenas Partial Blur leve é usado.",
+   keys:[["SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_PARTIAL_BLUR","TRUE"]]},
+  {id:"16", num:"[16, 17]", title:"Samsung DeX + Wireless DeX",
+   desc:"Ativa Samsung DeX e Wireless DeX (SEC_FLOATING_FEATURE_COMMON_SUPPORT_KNOX_DESKTOP=TRUE e SEC_FLOATING_FEATURE_COMMON_SUPPORT_WIRELESS_DEX=TRUE).",
+   keys:[["SEC_FLOATING_FEATURE_COMMON_SUPPORT_KNOX_DESKTOP","TRUE"],["SEC_FLOATING_FEATURE_COMMON_SUPPORT_WIRELESS_DEX","TRUE"]]},
+  {id:"18", num:"[18, 19, 20]", title:"Multi-Janela Livre + Barra de Tarefa",
+   desc:"Ativa janelas livres e barra de tarefa (SEC_FLOATING_FEATURE_FRAMEWORK_SUPPORT_MULTI_WINDOW_FREEFORM=TRUE e SEC_FLOATING_FEATURE_LAUNCHER_SUPPORT_TASKBAR=TRUE).",
+   keys:[["SEC_FLOATING_FEATURE_FRAMEWORK_SUPPORT_MULTI_WINDOW_FREEFORM","TRUE"],["SEC_FLOATING_FEATURE_LAUNCHER_SUPPORT_TASKBAR","TRUE"]]},
+  {id:"23", num:"[23, 24]", title:"Samsung Flow + Pasta Segura Avançada",
+   desc:"Samsung Flow e Pasta Segura Avançada. Desativado por padrão no preset Linux.",
+   keys:[["SEC_FLOATING_FEATURE_COMMON_SUPPORT_SAMSUNG_FLOW","TRUE"],["SEC_FLOATING_FEATURE_COMMON_SUPPORT_SECURE_FOLDER","TRUE"]]},
+  {id:"25", num:"[25]", title:"Gravador de Tela Nativo em 60 FPS",
+   desc:"Configura o gravador de tela nativo para 60 FPS (SEC_FLOATING_FEATURE_SCREENRECORDER_CONFIG_FPS=60).",
+   keys:[["SEC_FLOATING_FEATURE_SCREENRECORDER_CONFIG_FPS","60"]]},
+  {id:"31", num:"[31, 33]", title:"IA da Galeria (Remasterização + Apagador de Sombras/Reflexos)",
+   desc:"Ativa a IA da Galeria (versão 1.4) e o apagador de Sombras/Reflexos.",
+   keys:[["SEC_FLOATING_FEATURE_SAIV_CONFIG_AI_REVITAL_VERSION","1.4"],["SEC_FLOATING_FEATURE_GALLERY_SUPPORT_SHADOW_REFLECTION_ERASER","TRUE"]]},
+  {id:"41", num:"[41]", title:"Som Estéreo Dual Speaker Seguro",
+   desc:"Ativa a montagem do XML de áudio calibrado para o dual speaker (gerado por scripts/generate_dual_speaker.sh), com atenução de segurança de 60-65% do ganho máximo.",
+   keys:[["AUDIO_DUAL_SPEAKER","TRUE"]]},
+  {id:"42", num:"[42, 43, 44, 45]", title:"Suíte de Áudio Pro",
+   desc:"Ativa ADAPT_SOUND, UHQ_UPSCALER, MULTI_SOUND e VOICE_FOCUS.",
+   keys:[["ADAPT_SOUND","TRUE"],["UHQ_UPSCALER","TRUE"],["MULTI_SOUND","TRUE"],["VOICE_FOCUS","TRUE"]]},
+  {id:"48", num:"[48, 49]", title:"Wi-Fi Inteligente + Compartilhamento QR",
+   desc:"Ativa INTELLIGENT_WIFI e QRCODE_SHARE.",
+   keys:[["QRCODE_SHARE","TRUE"],["INTELLIGENT_WIFI","TRUE"]]},
+  {id:"59", num:"[59, 60]", title:"Suporte HDR10+ e Wide Color Gamut",
+   desc:"Define ro.surface_flinger.has_HDR_display=true e ro.surface_flinger.has_wide_color_display=true.",
+   keys:[["ro.surface_flinger.has_HDR_display","true"],["ro.surface_flinger.has_wide_color_display","true"]]},
+  {id:"61", num:"[61, 62]", title:"Modo Alta Performance + Resposta Rápida de CPU",
+   desc:"Ativa HIGH_PERFORMANCE_MODE e ENHANCED_CPU_RESPONSIVENESS.",
+   keys:[["HIGH_PERFORMANCE_MODE","TRUE"],["ENHANCED_CPU_RESPONSIVENESS","TRUE"]]},
+  {id:"64", num:"[64]", title:"Menu de Saúde e Ciclos da Bateria na One UI",
+   desc:"Ativa o menu de saúde e ciclos da bateria (SEC_FLOATING_FEATURE_BATTERY_SUPPORT_BATTERY_HEALTH=TRUE).",
+   keys:[["SEC_FLOATING_FEATURE_BATTERY_SUPPORT_BATTERY_HEALTH","TRUE"]]},
+  {id:"65", num:"[65]", title:"Bypass Charging (Pause USB Power Delivery em Jogos)",
+   desc:"Habilita o bypass charging (pause do USB Power Delivery em jogos) (SEC_FLOATING_FEATURE_BATTERY_SUPPORT_PASS_THROUGH=TRUE).",
+   keys:[["SEC_FLOATING_FEATURE_BATTERY_SUPPORT_PASS_THROUGH","TRUE"]]},
+  {id:"66", num:"[66, 67]", title:"Perf Z (Monitor de FPS) + Alívio do GOS",
+   desc:"Ativa Perf Z e alívio do GOS (SEC_FLOATING_FEATURE_GAME_SUPPORT_PERF_Z=TRUE).",
+   keys:[["SEC_FLOATING_FEATURE_GAME_SUPPORT_PERF_Z","TRUE"]]},
+  {id:"68", num:"[68, 69, 70]", title:"Renderização Vulkan (skiavk) + Composição HW + Desativar Logs",
+   desc:"Ativa Vulkan SkiaVK, composição HW e desativa logs.",
+   keys:[["SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_VULKAN_SKIAVK","TRUE"],["SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_HW_COMPOSITION","TRUE"],["SEC_FLOATING_FEATURE_GRAPHICS_DISABLE_LOGS","TRUE"]]},
+  {id:"72", num:"[72, 73, 74]", title:"Desativar RAM Plus + Swappiness 60 + Baixa Latência de Toque",
+   desc:"Desativa RAM Plus (persist.sys.ramplus.enable=false), define vm.swappiness=60 e baixa a latência de toque.",
+   keys:[["persist.sys.ramplus.enable","false"],["vm.swappiness","60"],["persist.sys.touch_latency","TRUE"]]},
+  {id:"84", num:"[84]", title:"Ocultar Notificações Privadas ao Espelhar Tela",
+   desc:"Define SMART_VIEW_PRIVACY=TRUE.",
+   keys:[["SMART_VIEW_PRIVACY","TRUE"]]},
+  {id:"88", num:"[88]", title:"Bloqueador de Anúncios Nativo via /etc/hosts (mount --bind)",
+   desc:"Bind mount de /etc/hosts modificado para bloquear anúncios (requer patch em /sdcard/A17_Enhancer/patches/hosts).",
+   keys:[["HOSTS_BLOCKER","TRUE"]]},
+  {id:"93", num:"[93, 94, 95]", title:"Identidade Visual/Sonora S26 Ultra (fontes, toques e boot animation .qmg via mount --bind)",
+   desc:"Bind mounts seguros de fontes, toques e boot animation .qmg.",
+   keys:[["S26_IDENTITY","TRUE"]]},
+  {id:"96", num:"[96, 97]", title:"Samsung Health Avançado + Modo Escuro Solar",
+   desc:"Ativa recursos avançados de Samsung Health e modo escuro solar.",
+   keys:[["SEC_FLOATING_FEATURE_HEALTH_SUPPORT_ADVANCED","TRUE"],["DARK_MODE_SCHEDULE","TRUE"]]}
+];
+
+const MODELS = [
+  {label:"Desativado (A175F)", props:{
+    "ro.product.model":"Galaxy A17",
+    "ro.product.vendor.model":"Galaxy A17",
+    "ro.product.odm.model":"Galaxy A17",
+    "ro.product.system.model":"Galaxy A17",
+    "ro.product.device":"a175f",
+    "ro.product.vendor.device":"a175f"}},
+  {label:"Galaxy S26 Ultra (SM-S948B)", props:{
+    "ro.product.model":"Galaxy S26 Ultra",
+    "ro.product.vendor.model":"Galaxy S26 Ultra",
+    "ro.product.odm.model":"Galaxy S26 Ultra",
+    "ro.product.system.model":"Galaxy S26 Ultra",
+    "ro.product.device":"s948b",
+    "ro.product.vendor.device":"s948b"}},
+  {label:"Galaxy S26+ (SM-S946B)", props:{
+    "ro.product.model":"Galaxy S26+",
+    "ro.product.vendor.model":"Galaxy S26+",
+    "ro.product.odm.model":"Galaxy S26+",
+    "ro.product.system.model":"Galaxy S26+",
+    "ro.product.device":"s946b",
+    "ro.product.vendor.device":"s946b"}},
+  {label:"Galaxy S26 (SM-S941B)", props:{
+    "ro.product.model":"Galaxy S26",
+    "ro.product.vendor.model":"Galaxy S26",
+    "ro.product.odm.model":"Galaxy S26",
+    "ro.product.system.model":"Galaxy S26",
+    "ro.product.device":"s941b",
+    "ro.product.vendor.device":"s941b"}},
+  {label:"Galaxy S25 Ultra (SM-S938B)", props:{
+    "ro.product.model":"Galaxy S25 Ultra",
+    "ro.product.vendor.model":"Galaxy S25 Ultra",
+    "ro.product.odm.model":"Galaxy S25 Ultra",
+    "ro.product.system.model":"Galaxy S25 Ultra",
+    "ro.product.device":"s938b",
+    "ro.product.vendor.device":"s938b"}},
+  {label:"Galaxy S24 Ultra (SM-S928B)", props:{
+    "ro.product.model":"Galaxy S24 Ultra",
+    "ro.product.vendor.model":"Galaxy S24 Ultra",
+    "ro.product.odm.model":"Galaxy S24 Ultra",
+    "ro.product.system.model":"Galaxy S24 Ultra",
+    "ro.product.device":"s928b",
+    "ro.product.vendor.device":"s928b"}}
+];
+
+const DPI_OPTIONS = ["Padrão","420 DPI (Flagship)","390 DPI (Compacto)"];
+const ZRAM_OPTIONS = ["Desativado/Stock","2 GB","4 GB","6 GB","8 GB"];
+const ZRAM_MAP = {"Desativado/Stock":0,"2 GB":2048,"4 GB":4096,"6 GB":6144,"8 GB":8192};
+
+const PRESETS = {
+  "Linha S26 Flagship": {model:1, dpi:1, zram:2, ramplusOff:false,
+    toggles:{1:true,3:true,12:true,13:true,14:true,16:true,18:true,25:true,31:true,41:true,42:true,48:true,59:true,61:true,64:true,66:true,68:true,72:true,84:true,93:true,96:true}},
+  "Gamer Helio G99": {model:0, dpi:0, zram:3, ramplusOff:true,
+    toggles:{1:true,14:true,18:true,41:true,65:true,66:true,68:true,72:true}},
+  "Stock Limpo": {model:0, dpi:0, zram:0, ramplusOff:false, toggles:{}}
+};
+
+// ---------------------------------------------------------------------------
+// Estado da UI
+// ---------------------------------------------------------------------------
+let state = {
+  toggles:{},
+  model:MODELS[0].label,
+  dpi:"Padrão",
+  zram:"Desativado/Stock",
+  ramplusOff:false
+};
+
+function valTruthy(v){
+  return v !== "false" && v !== "0";
+}
+
+// ---------------------------------------------------------------------------
+// exec via ksu.exec() com fallback para servidor HTTP local no Termux
+// ---------------------------------------------------------------------------
+async function exec(cmd){
+  if (typeof ksu !== "undefined" && ksu && typeof ksu.exec === "function"){
+    try {
+      const r = ksu.exec(cmd);
+      if (r && typeof r.then === "function") return await r;
+      return String(r);
+    } catch(e){}
+  }
+  try {
+    const resp = await fetch("/__ksu_exec", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({cmd: cmd})
+    });
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    return await resp.text();
+  } catch(e){
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Renderização
+// ---------------------------------------------------------------------------
+function renderBattery(cycles, health){
+  document.getElementById("batteryCycles").textContent = cycles !== null ? String(cycles) : "-";
+  document.getElementById("batteryHealth").textContent = health !== null ? String(health) + "%" : "-";
+}
+
+async function refreshBattery(){
+  const cycOut = await exec("cat /sys/class/power_supply/battery/cycle_count 2>/dev/null");
+  const fullOut = await exec("cat /sys/class/power_supply/battery/charge_full 2>/dev/null");
+  const designOut = await exec("cat /sys/class/power_supply/battery/charge_full_design 2>/dev/null");
+  let cycles = null;
+  let health = null;
+  if (cycOut){
+    const m = String(cycOut).match(/\d+/);
+    if (m) cycles = parseInt(m[0], 10);
+  }
+  let full = null, design = null;
+  if (fullOut){
+    const m = String(fullOut).match(/[\d.]+/);
+    if (m) full = parseFloat(m[0]);
+  }
+  if (designOut){
+    const m = String(designOut).match(/[\d.]+/);
+    if (m) design = parseFloat(m[0]);
+  }
+  if (full !== null && design !== null && design > 0){
+    health = Math.max(0, Math.min(100, Math.round((full / design) * 100)));
+  } else if (cycles !== null){
+    health = cycles > 0 ? Math.max(0, 100 - Math.round(cycles * 0.2)) : null;
+  }
+  renderBattery(cycles, health);
+}
+
+function renderToggles(){
+  const box = document.getElementById("toggleList");
+  box.innerHTML = "";
+  for (const t of TOGGLES){
+    const on = !!state.toggles[t.id];
+    const div = document.createElement("div");
+    div.className = "toggle" + (on ? " active" : "");
+    div.innerHTML =
+      '<div class="toggle-head"><span class="toggle-num">' + t.num + '</span><span>' + t.title + '</span></div>' +
+      '<p>' + t.desc + '</p>' +
+      '<label><input type="checkbox" data-id="' + t.id + '" ' + (on ? "checked" : "") + '> Ativar</label>';
+    box.appendChild(div);
+  }
+}
+
+function renderAll(){
+  renderToggles();
+  document.getElementById("modelSelect").value = state.model;
+  document.getElementById("dpiSelect").value = state.dpi;
+  document.getElementById("zramSelect").value = state.zram;
+  document.getElementById("ramplusOffCheck").checked = state.ramplusOff;
+}
+
+function showToast(msg){
+  const toast = document.getElementById("toast");
+  toast.textContent = msg;
+  toast.style.display = "block";
+  setTimeout(function(){ toast.style.display = "none"; }, 2500);
+}
+
+// ---------------------------------------------------------------------------
+// Carregar config existente (/sdcard/A17_Enhancer/config.env)
+// ---------------------------------------------------------------------------
+async function loadExistingConfig(){
+  try{
+    const out = await exec("cat /sdcard/A17_Enhancer/config.env 2>/dev/null");
+    if (!out) return;
+    for (const line of String(out).trim().split("\n")){
+      const m = line.match(/^([^=]+)=(.*)$/);
+      if (!m) continue;
+      const k = m[1];
+      let v = m[2].replace(/^"|"$/g, "");
+      if (k === "MODEL"){
+        const idx = MODELS.findIndex(x => x.label === v);
+        if (idx >= 0) state.model = v;
+      } else if (k === "DPI"){
+        if (DPI_OPTIONS.includes(v)) state.dpi = v;
+      } else if (k === "ZRAM_SIZE_MB"){
+        const opt = Object.keys(ZRAM_MAP).find(o => ZRAM_MAP[o] === parseInt(v, 10));
+        if (opt) state.zram = opt;
+      } else if (k === "persist.sys.ramplus.enable"){
+        if (v === "false") state.ramplusOff = true;
+      } else if (k === "ZRAM_ALGO"){
+        // zstd forçado
+      } else {
+        for (const t of TOGGLES){
+          if (t.keys.some(kk => kk[0] === k)){
+            state.toggles[t.id] = valTruthy(v);
+          }
+        }
+      }
+    }
+  }catch(e){}
+  renderAll();
+}
+
+// ---------------------------------------------------------------------------
+// Presets
+// ---------------------------------------------------------------------------
+function applyPreset(name){
+  const p = PRESETS[name];
+  if (!p) return;
+  state.model = MODELS[p.model].label;
+  state.dpi = DPI_OPTIONS[p.dpi];
+  state.zram = ZRAM_OPTIONS[p.zram];
+  state.ramplusOff = !!p.ramplusOff;
+  for (const t of TOGGLES){
+    state.toggles[t.id] = !!p.toggles[t.id];
+  }
+  renderAll();
+}
+
+// ---------------------------------------------------------------------------
+// Construção do comando de persistência (config.env)
+// ---------------------------------------------------------------------------
+async function buildConfigLines(){
+  const lines = [];
+  for (const t of TOGGLES){
+    if (state.toggles[t.id]){
+      for (const [k,v] of t.keys){
+        lines.push(k + '="' + v + '"');
+      }
+    }
+  }
+  if (state.model !== MODELS[0].label){
+    const m = MODELS.find(x => x.label === state.model);
+    for (const [k,v] of Object.entries(m.props)){
+      lines.push(k + '="' + v + '"');
+    }
+  }
+  if (state.dpi !== "Padrão"){
+    lines.push('DPI="' + state.dpi + '"');
+  }
+  lines.push('ZRAM_SIZE_MB=' + ZRAM_MAP[state.zram]);
+  lines.push('ZRAM_ALGO="zstd"');
+  if (state.ramplusOff){
+    lines.push('persist.sys.ramplus.enable="false"');
+    lines.push('vm.swappiness="60"');
+  }
+  return [...new Set(lines)];
+}
+
+async function persistConfig(){
+  const lines = await buildConfigLines();
+  let script = "mkdir -p /sdcard/A17_Enhancer; printf '%s\\n' ";
+  script += lines.map(l => "'" + l + "'").join(' ');
+  script += " > /sdcard/A17_Enhancer/config.env";
+  const out = await exec(script);
+  if (out === null){
+    showToast("Falha ao salvar. Use o servidor HTTP local do Termux.");
+    return false;
+  }
+  showToast("Configurações salvas em /sdcard/A17_Enhancer/config.env");
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// Eventos
+// ---------------------------------------------------------------------------
+document.addEventListener("DOMContentLoaded", function(){
+  renderAll();
+  refreshBattery();
+  loadExistingConfig();
+});
+
+document.addEventListener("click", function(e){
+  const presetBtn = e.target.closest ? e.target.closest('button[data-preset]') : null;
+  if (presetBtn){
+    applyPreset(presetBtn.getAttribute("data-preset"));
+    return;
+  }
+  const chk = e.target.closest ? e.target.closest('input[type="checkbox"]') : null;
+  if (chk && chk.dataset.id){
+    const id = chk.dataset.id;
+    state.toggles[id] = chk.checked;
+  }
+});
+
+document.getElementById("btnSave").addEventListener("click", async function(){
+  await persistConfig();
+});
+
+document.getElementById("btnSaveReboot").addEventListener("click", async function(){
+  const ok = await persistConfig();
+  if (ok){
+    await exec('setprop ctl.restart zygote');
+    showToast("Configurações salvas e soft reboot solicitado.");
+  }
+});
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
-id=a17_highend
-name=Galaxy A17 High-End Animations
-version=v1.0
-versionCode=1
-author=SysArchX
-description=High-End launcher animations + high performance mode for Galaxy A17 (Helio G99)
+id=GalaxyA17-Enhancer
+name=Galaxy A17 Enhancer v2.0
+version=v2.0
+versionCode=2
+author=lazaro
+description=Galaxy A17 (SM-A175F) systemless enhancer v2.0 - One UI 8.5, Temp Root (DFRoot), Soft Reboot
